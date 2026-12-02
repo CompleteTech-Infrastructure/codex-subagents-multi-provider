@@ -1,0 +1,111 @@
+{
+ "evidence": {
+  "config_sha256": "06c33ba1e49aafdf8cd56813a9b1ac3c193bba6dc7d026f9adc9e6a12b142214",
+  "inputs": {
+   "description": "Codex 0.164.0 fork for native subagents that can select a configured model provider, including Z.ai.",
+   "icon_sha256": "1ed8e88ea06800339eb5e8eaea3800c6350f48455b823a1190aa93261a55dc78",
+   "language": "Rust",
+   "license": "Apache-2.0",
+   "override_sha256": null,
+   "owner": "CompleteTech-Infrastructure",
+   "repo": "codex-subagents-multi-provider",
+   "topics": [],
+   "type": "fork",
+   "visibility": "public"
+  },
+  "missing": [
+   "file:docs/images/card.svg",
+   "generation:docs/images/banner.png",
+   "record:docs/images/card.svg",
+   "staged:docs/images/banner.png"
+  ],
+  "outputs": {
+   "README.md": {
+    "sha256": "99191c97a810e91f4af0f16a089f0beba499618e29a222c2ffac03e3674323ad"
+   },
+   "docs/images/banner.png": {
+    "sha256": "4a8df60f4f0cc637c39954aa51e1d18681efa9dad8076c8b419bf7a4f9e3368a"
+   }
+  },
+  "pending_jobs": false,
+  "scope": "recorded-outputs",
+  "version": 1
+ },
+ "outputs": {
+  "banner.png": {
+   "bytes": 54587,
+   "chips": [
+    {
+     "box": [
+      520,
+      235.7,
+      99.5,
+      38
+     ],
+     "kind": "key",
+     "source": "cli",
+     "text": "Node.js"
+    },
+    {
+     "box": [
+      631.5,
+      235.7,
+      96.1,
+      38
+     ],
+     "kind": "attr",
+     "source": "cli",
+     "text": "Docker"
+    },
+    {
+     "box": [
+      739.6,
+      235.7,
+      122.8,
+      38
+     ],
+     "kind": "attr",
+     "source": "cli",
+     "text": "Runbooks"
+    }
+   ],
+   "fingerprint": "4b1609b016d73983fb9a48cae92c17d4500a49c35f20ceba180012a8c8a66083",
+   "icon_source": "cli",
+   "px": [
+    1280,
+    360
+   ],
+   "repository_id": 1434011674,
+   "scale": 1,
+   "sha256": "4a8df60f4f0cc637c39954aa51e1d18681efa9dad8076c8b419bf7a4f9e3368a",
+   "staged_description": {
+    "live_description_sha256": "6ee9ea4c48e24dd06a9782f6d0c6518cf3ee2191460ef0ac30c21f1e8b267772",
+    "sha256": "b49ea90cd06748a25cc734d0c918ff61167cb58e72f685d55133a86d43a865c9",
+    "text": "Fork of openai/codex with local changes."
+   }
+  }
+ },
+ "provenance": {
+  "fingerprint": "dcb3337e417cb54793979ce287996c5e81d1fd4d46e920b09d4887b2a069c18e",
+  "first_run_at": "2026-11-30T15:11:10Z",
+  "last_changed_at": "2026-11-30T15:11:10Z",
+  "last_run_at": "2026-11-30T15:11:10Z",
+  "publisher": "CompleteTech LLC",
+  "run_count": 1,
+  "skill": "github-showcase-skill",
+  "skill_url": "https://github.com/CompleteTech-Skills/github-showcase-skill",
+  "skill_version": "1.0.0",
+  "standard": "ct-std-v1",
+  "surfaces": [
+   "README.md",
+   "docs/images/banner.png"
+  ],
+  "target": {
+   "id": "CompleteTech-Infrastructure/codex-subagents-multi-provider",
+   "kind": "repo"
+  }
+ },
+ "schema": 1,
+ "skill_version": "1.0.0",
+ "standard": "ct-std-v1"
+}
