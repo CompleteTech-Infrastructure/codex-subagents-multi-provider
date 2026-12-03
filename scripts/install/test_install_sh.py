@@ -469,7 +469,8 @@ class InstallShTest(unittest.TestCase):
             )
             self.assertEqual(first.returncode, 0, first.stderr)
             oldest = releases / f"{versions[0]}-{target}"
-            helper = oldest / "bin/codex-code-mode-host"
+            # Keep the executable name for multicall binaries that dispatch by path.
+            helper = oldest / "bin/sleep"
             shutil.copy("/bin/sleep", helper)
             if system.sysname == "Darwin":
                 # A copied macOS system binary cannot run with its platform signature.
@@ -479,7 +480,8 @@ class InstallShTest(unittest.TestCase):
                     capture_output=True,
                 )
             # A helper can outlive its parent CLI; retain its whole release.
-            with subprocess.Popen([str(helper), "300"]) as running:
+            helper_args = [str(helper), "300"]
+            with subprocess.Popen(helper_args) as running:
                 try:
                     second, _ = run_installer_in(
                         root, versions[1], **install_options[versions[1]]
@@ -541,7 +543,10 @@ class InstallShTest(unittest.TestCase):
                 fake_ps = root / "bin/ps"
                 foreign_uid = 0 if os.geteuid() != 0 else 501
                 try:
-                    for executable in (oldest / "bin/codex", helper):
+                    for executable in (
+                        oldest / "bin/codex",
+                        oldest / "bin/codex-code-mode-host",
+                    ):
                         with self.subTest(foreign_executable=executable.name):
                             fake_ps.write_text(
                                 "#!/bin/sh\n"
@@ -594,7 +599,7 @@ class InstallShTest(unittest.TestCase):
                             readable, "installer did not attempt retirement"
                         )
                         self.assertEqual(os.read(ready_fd, 128), b"ready\n")
-                        with subprocess.Popen([str(helper), "300"]) as late_helper:
+                        with subprocess.Popen(helper_args) as late_helper:
                             try:
                                 os.write(resume_fd, b"continue\n")
                                 raced, _ = installing.result(timeout=30)
