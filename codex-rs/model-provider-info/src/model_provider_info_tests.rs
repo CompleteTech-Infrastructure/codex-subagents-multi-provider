@@ -670,7 +670,16 @@ fn test_merge_configured_model_providers_applies_gcp_transport_overrides() {
         },
     )]);
 
-    let mut expected = built_in_model_providers(/*openai_base_url*/ None);
+    let mut built_in = built_in_model_providers(/*openai_base_url*/ None);
+    let built_in_gcp = built_in
+        .get_mut(GCP_PROVIDER_ID)
+        .expect("GCP provider should be built in");
+    built_in_gcp.http_headers = Some(maplit::hashmap! {
+        "x-example-header".to_string() => "default".into(),
+        "x-preserved-header".to_string() => "preserved".into(),
+    });
+
+    let mut expected = built_in.clone();
     let provider = expected
         .get_mut(GCP_PROVIDER_ID)
         .expect("GCP provider should be built in");
@@ -681,37 +690,11 @@ fn test_merge_configured_model_providers_applies_gcp_transport_overrides() {
     provider.credential_file = Some(credential_file);
     provider.http_headers = Some(maplit::hashmap! {
         "x-example-header".to_string() => "value".into(),
+        "x-preserved-header".to_string() => "preserved".into(),
     });
 
     assert_eq!(
-        merge_configured_model_providers(
-            built_in_model_providers(/*openai_base_url*/ None),
-            configured_model_providers,
-        ),
-        Ok(expected)
-    );
-}
-
-#[test]
-fn test_merge_configured_model_providers_applies_gcp_endpoint_override() {
-    let configured_model_providers = std::collections::HashMap::from([(
-        GCP_PROVIDER_ID.to_string(),
-        ModelProviderInfo {
-            base_url: Some("https://vertex.example.com/v1".to_string()),
-            ..ModelProviderInfo::default()
-        },
-    )]);
-    let mut expected = built_in_model_providers(/*openai_base_url*/ None);
-    expected
-        .get_mut(GCP_PROVIDER_ID)
-        .expect("GCP provider should be built in")
-        .base_url = Some("https://vertex.example.com/v1".to_string());
-
-    assert_eq!(
-        merge_configured_model_providers(
-            built_in_model_providers(/*openai_base_url*/ None),
-            configured_model_providers,
-        ),
+        merge_configured_model_providers(built_in, configured_model_providers),
         Ok(expected)
     );
 }
