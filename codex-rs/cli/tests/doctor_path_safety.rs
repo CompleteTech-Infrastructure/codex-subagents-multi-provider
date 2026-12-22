@@ -147,16 +147,13 @@ wire_api = "responses"
             .env_remove("TERM_PROGRAM")
             .env("TERM", "dumb")
             .env("ZELLIJ", "0")
+            .env("PATHEXT", ".COM;.EXE;.BAT;.CMD")
             .timeout(Duration::from_secs(/*secs*/ 45));
         Ok(command)
     }
 }
 
 #[test]
-#[cfg_attr(
-    windows,
-    ignore = "Windows doctor fixture does not discover the synthetic Git executable"
-)]
 fn startup_and_doctor_do_not_execute_path_helpers() -> Result<()> {
     let fixture = Fixture::new()?;
     // Non-TTY dumb-terminal startup exits immediately after terminal detection.
@@ -193,6 +190,47 @@ fn startup_and_doctor_do_not_execute_path_helpers() -> Result<()> {
             "git executable found; execution not verified"
         );
         assert!(!fixture.marker.exists(), "doctor executed a PATH helper");
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+#[test]
+fn doctor_windows_missing_or_empty_pathext_does_not_discover_cmd_helpers() -> Result<()> {
+    let fixture = Fixture::new()?;
+    // `which` caches `PATHEXT` once per process, so each control uses a fresh child.
+    for missing_pathext in [None, Some("")] {
+        let mut command = fixture.command()?;
+        command.args(["doctor", "--json"]);
+        match missing_pathext {
+            None => {
+                command.env_remove("PATHEXT");
+            }
+            Some(value) => {
+                command.env("PATHEXT", value);
+            }
+        }
+        let output = command.output()?;
+        let report: Value = serde_json::from_slice(&output.stdout)?;
+        assert_eq!(report["checks"]["runtime.search"]["status"], "ok");
+        assert_eq!(
+            report["checks"]["runtime.search"]["details"]["search command path"],
+            fixture
+                .workspace
+                .join("node_modules/.bin")
+                .join(format!("rg{}", std::env::consts::EXE_SUFFIX))
+                .display()
+                .to_string()
+        );
+        assert_eq!(report["checks"]["git.environment"]["status"], "warning");
+        assert_eq!(
+            report["checks"]["git.environment"]["summary"],
+            "Git repository detected but git executable was not found"
+        );
+        assert!(
+            !fixture.marker.exists(),
+            "doctor executed a PATH helper during PATHEXT control"
+        );
     }
     Ok(())
 }
@@ -645,6 +683,7 @@ async fn feedback_with_logs_does_not_execute_path_helpers() -> Result<()> {
         .with_args(&["-c", "features.plugins=false", "app-server"])
         .with_env_overrides(&[
             ("PATH", Some(path.as_ref())),
+            ("PATHEXT", Some(".COM;.EXE;.BAT;.CMD")),
             ("HOME", Some(home.as_ref())),
             ("CODEX_TEST_HELPER_MARKER", Some(marker.as_ref())),
             ("CODEX_MANAGED_BY_NPM", Some("1")),
