@@ -677,30 +677,74 @@ fn same_slug_catalogs_keep_provider_metadata_separate_and_reject_fallback() {
         input.explicit_provider = Some(id);
         let resolved = policy.resolve(input).unwrap();
         model.context_window = Some(context);
+        let provider_entry = CatalogModel {
+            model: model.clone().into(),
+            origin: ModelOrigin::Provider,
+        };
         assert_eq!(
             resolved
-                .validate_model(id, &[model.clone()])
+                .validate_model(id, std::slice::from_ref(&provider_entry))
                 .unwrap()
                 .context_window,
             Some(context)
         );
-        model.used_fallback_model_metadata = true;
+        let explicit_entry = CatalogModel {
+            model: model.clone().into(),
+            origin: ModelOrigin::ExplicitConfig,
+        };
         assert_eq!(
             resolved
-                .validate_model(id, &[model.clone()])
-                .unwrap_err()
-                .code,
-            "child_provider_model_unavailable"
+                .validate_model(id, std::slice::from_ref(&explicit_entry))
+                .unwrap()
+                .context_window,
+            Some(context)
         );
-        model.used_fallback_model_metadata = false;
+        for rejected_origin in [ModelOrigin::Synthetic, ModelOrigin::Bundled] {
+            let rejected_entry = CatalogModel {
+                model: model.clone().into(),
+                origin: rejected_origin,
+            };
+            assert_eq!(
+                resolved
+                    .validate_model(id, &[rejected_entry])
+                    .unwrap_err()
+                    .code,
+                "child_provider_model_unavailable"
+            );
+        }
         assert_eq!(
             resolved
-                .validate_model("openai", &[model.clone()])
+                .validate_model("openai", &[provider_entry])
                 .unwrap_err()
                 .code,
             "child_provider_model_unavailable"
         );
     }
+
+    let mut openai_input = request(&parent);
+    openai_input.explicit_provider = Some("openai");
+    openai_input.explicit_model = Some("shared");
+    let openai_resolved = policy.resolve(openai_input).unwrap();
+    let bundled_openai = CatalogModel {
+        model: model.clone().into(),
+        origin: ModelOrigin::Bundled,
+    };
+    assert!(
+        openai_resolved
+            .validate_model("openai", &[bundled_openai])
+            .is_ok()
+    );
+    let synthetic_openai = CatalogModel {
+        model: model.into(),
+        origin: ModelOrigin::Synthetic,
+    };
+    assert_eq!(
+        openai_resolved
+            .validate_model("openai", &[synthetic_openai])
+            .unwrap_err()
+            .code,
+        "child_provider_model_unavailable"
+    );
 }
 
 #[test]
@@ -834,7 +878,7 @@ fn verified_origin_requires_matching_uuid_root_and_provider_binding() {
             "child_provider_policy_conflict"
         );
     }
-    let mut new_root_origin = record.clone();
+    let mut new_root_origin = record;
     new_root_origin.origin_id = Uuid::from_u128(4);
     new_root_origin.provider_id = "zai".into();
     // A later valid root origin cannot silently rebind an existing child.

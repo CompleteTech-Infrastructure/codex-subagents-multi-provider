@@ -12,7 +12,9 @@ use codex_model_provider_info::OPENAI_PROVIDER_ID;
 use codex_model_provider_info::built_in_model_providers;
 use codex_model_provider_info::merge_configured_model_providers;
 use codex_protocol::ThreadId;
+use codex_protocol::openai_models::CatalogModel;
 use codex_protocol::openai_models::ModelInfo;
+use codex_protocol::openai_models::ModelOrigin;
 use codex_protocol::permissions::FileSystemSandboxPolicy;
 use codex_utils_absolute_path::AbsolutePathBuf;
 use std::collections::BTreeMap;
@@ -156,7 +158,7 @@ impl ChildProviderPolicy {
         file_system_policy: &FileSystemSandboxPolicy,
     ) -> std::io::Result<Self> {
         let mut project_roots = vec![cwd.to_path_buf()];
-        project_roots.extend(workspace_roots.iter().map(|root| root.to_path_buf()));
+        project_roots.extend(workspace_roots.iter().map(AbsolutePathBuf::to_path_buf));
         for layer in stack.layers_low_to_high() {
             if let ConfigLayerSource::Project { dot_codex_folder } = &layer.name
                 && let Some(root) = dot_codex_folder.as_path().parent()
@@ -320,7 +322,7 @@ impl ChildProviderPolicy {
             cwd: cwd.clone(),
             protected_catalog_roots: protected_catalog_roots
                 .iter()
-                .map(|root| root.to_path_buf())
+                .map(AbsolutePathBuf::to_path_buf)
                 .collect(),
         })
     }
@@ -564,11 +566,13 @@ impl ChildProviderPolicy {
 
 impl ResolvedChildProvider {
     /// Catalog loading belongs to the provider-scoped models manager. Do not pass
-    /// parent fallback metadata here: the exact selected slug must be present.
+    /// synthetic or cross-provider fallback metadata here: the exact selected slug
+    /// must come from an authoritative provider/config catalog (or OpenAI's bundled
+    /// catalog when `provider_id == "openai"`).
     pub fn validate_model<'a>(
         &self,
         catalog_provider_id: &str,
-        catalog: &'a [ModelInfo],
+        catalog: &'a [CatalogModel],
     ) -> Result<&'a ModelInfo, ChildProviderError> {
         if catalog_provider_id != self.provider_id {
             return Err(error(
@@ -579,7 +583,13 @@ impl ResolvedChildProvider {
         }
         catalog
             .iter()
-            .find(|model| model.slug == self.model && !model.used_fallback_model_metadata)
+            .find(|entry| {
+                entry.slug == self.model
+                    && entry.origin != ModelOrigin::Synthetic
+                    && (self.provider_id == OPENAI_PROVIDER_ID
+                        || entry.origin != ModelOrigin::Bundled)
+            })
+            .map(|entry| entry.model.as_ref())
             .ok_or_else(|| {
                 error(
                     "child_provider_model_unavailable",
