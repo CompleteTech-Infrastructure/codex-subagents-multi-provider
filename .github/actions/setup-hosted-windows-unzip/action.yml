@@ -1,0 +1,30 @@
+name: Provide unzip for hosted Windows CI installers
+description: Use Windows tar for pinned installer ZIP extraction when Git Bash lacks unzip.
+runs:
+  using: composite
+  steps:
+    - name: Provide unzip for hosted Windows CI installers
+      shell: bash
+      run: |
+        set -euo pipefail
+        if type -P unzip >/dev/null; then
+          exit 0
+        fi
+        # The pinned installers verify their archive before invoking
+        # unzip -q tmp with an optional member. Windows ships libarchive tar.
+        system_tar="$(cygpath -u "${SYSTEMROOT:-${SystemRoot:?}}")/System32/tar.exe"
+        "$system_tar" --version
+        tools="$(cygpath -u "$RUNNER_TEMP")/codex-ci-zip"
+        mkdir -- "$tools"
+        cat > "$tools/unzip" <<'SH'
+        #!/usr/bin/env bash
+        set -euo pipefail
+        if [[ $# -lt 2 || $1 != -q || $2 != tmp ]]; then
+          echo "Unsupported unzip arguments for the Windows CI installer" >&2
+          exit 2
+        fi
+        shift 2
+        exec "$(cygpath -u "${SYSTEMROOT:-${SystemRoot:?}}")/System32/tar.exe" -xf tmp -- "$@"
+        SH
+        chmod +x "$tools/unzip"
+        cygpath -w "$tools" >> "$GITHUB_PATH"
