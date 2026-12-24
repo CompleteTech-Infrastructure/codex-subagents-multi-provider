@@ -232,6 +232,9 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-hosted-windows-unzip
         if: runner.os == 'Windows' && runner.environment == 'github-hosted' && github.repository != 'openai/codex' && steps.argument_comment_lint_gate.outputs.run == 'true'
+      - name: Prefetch pinned Linux Bazel archives
+        if: runner.os == 'Linux' && runner.environment == 'github-hosted' && github.repository != 'openai/codex' && steps.argument_comment_lint_gate.outputs.run == 'true'
+        run: python3 .github/scripts/prefetch_linux_bazel_archives.py
       - name: Run argument comment lint on codex-rs via Bazel
         if: ${{ steps.argument_comment_lint_gate.outputs.run == 'true' }}
         uses: ./.github/actions/run-argument-comment-lint

@@ -79,6 +79,10 @@ jobs:
           target: x86_64-unknown-linux-gnu
           cache-scope: sdk
 
+      - name: Prefetch pinned Linux Bazel archives
+        if: runner.os == 'Linux' && runner.environment == 'github-hosted' && github.repository != 'openai/codex'
+        run: python3 .github/scripts/prefetch_linux_bazel_archives.py
+
       - name: Build codex and the code-mode host with Bazel
         id: build_bazel
         shell: bash

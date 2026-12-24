@@ -82,3 +82,48 @@ class PrefetchLinuxBazelArchivesTest(unittest.TestCase):
             step = block.index("prefetch_linux_archives")
             self.assertLess(block.index("actions/prepare-bazel-ci"), step)
             self.assertLess(step, block.index("run-bazel-ci.sh"))
+
+    def test_linux_prefetch_precedes_rust_and_sdk_bazel_actions(self) -> None:
+        workflows = Path(__file__).resolve().parents[1] / "workflows"
+        lint = "uses: ./.github/actions/run-argument-comment-lint"
+        jobs = {
+            "rust-ci.yml": {"argument_comment_lint_prebuilt": lint},
+            "rust-ci-full.yml": {
+                "argument_comment_lint_prebuilt": lint,
+                "cargo_voice_inputs": "uses: ./third_party/voice/cargo-ci/produce",
+            },
+            "sdk.yml": {"sdks": "run-bazel-ci.sh"},
+        }
+        for filename, expected in jobs.items():
+            source = (workflows / filename).read_text(encoding="utf-8")
+            guard = (
+                "runner.os == 'Linux' && runner.environment == 'github-hosted' "
+                "&& github.repository != 'openai/codex'"
+            )
+            if filename == "rust-ci.yml":
+                guard += " && steps.argument_comment_lint_gate.outputs.run == 'true'"
+            command = "run: python3 .github/scripts/prefetch_linux_bazel_archives.py"
+            self.assertEqual(source.count(command), 1, filename)
+            self.assertIn(f"if: {guard}\n        {command}", source)
+            blocks = re.findall(
+                r"^  ([\w-]+):\n(.*?)(?=^  [\w-]+:|\Z)",
+                source.split("\njobs:\n", 1)[1],
+                re.M | re.S,
+            )
+            enabled = {
+                job: block.replace("*prefetch_linux_archives", command)
+                for job, block in blocks
+                if command in block or "*prefetch_linux_archives" in block
+            }
+            self.assertEqual(enabled.keys(), expected.keys(), filename)
+            for job, block in enabled.items():
+                with self.subTest(workflow=filename, job=job):
+                    self.assertEqual(block.count(command), 1)
+                    start = block.index(command)
+                    before = (
+                        "actions/prepare-bazel-ci"
+                        if job == "sdks"
+                        else "actions/checkout@"
+                    )
+                    self.assertLess(block.index(before), start)
+                    self.assertLess(start, block.index(expected[job]))
