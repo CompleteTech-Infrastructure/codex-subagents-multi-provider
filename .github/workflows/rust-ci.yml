@@ -230,6 +230,8 @@ jobs:
         if: ${{ steps.argument_comment_lint_gate.outputs.run == 'true' }}
         with:
           persist-credentials: false
+      - uses: ./.github/actions/setup-hosted-windows-unzip
+        if: runner.os == 'Windows' && runner.environment == 'github-hosted' && github.repository != 'openai/codex' && steps.argument_comment_lint_gate.outputs.run == 'true'
       - name: Run argument comment lint on codex-rs via Bazel
         if: ${{ steps.argument_comment_lint_gate.outputs.run == 'true' }}
         uses: ./.github/actions/run-argument-comment-lint

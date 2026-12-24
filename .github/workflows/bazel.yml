@@ -181,6 +181,8 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
+      - uses: ./.github/actions/setup-hosted-windows-unzip
+        if: runner.os == 'Windows' && runner.environment == 'github-hosted' && github.repository != 'openai/codex'
 
       - name: Test Bazel command wrapper
         if: matrix.shard == 1
@@ -305,6 +307,8 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
+      - uses: ./.github/actions/setup-hosted-windows-unzip
+        if: runner.os == 'Windows' && runner.environment == 'github-hosted' && github.repository != 'openai/codex'
 
       - name: Prepare Bazel CI
         id: prepare_bazel
@@ -411,6 +415,8 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
+      - uses: ./.github/actions/setup-hosted-windows-unzip
+        if: runner.os == 'Windows' && runner.environment == 'github-hosted' && github.repository != 'openai/codex'
 
       - name: Prepare Bazel CI
         id: prepare_bazel
@@ -521,6 +527,8 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
+      - uses: ./.github/actions/setup-hosted-windows-unzip
+        if: runner.os == 'Windows' && runner.environment == 'github-hosted' && github.repository != 'openai/codex'
 
       - name: Prepare Bazel CI
         id: prepare_bazel

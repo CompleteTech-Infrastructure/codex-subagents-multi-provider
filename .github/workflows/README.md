@@ -83,6 +83,12 @@ Windows jobs in these workflows enable Git long paths before checkout.
 For `rust-ci.yml`, the prebuilt argument comment lint job has a 90-minute
 timeout on forks and keeps the 30-minute upstream timeout.
 
+On hosted Windows runners for forks, the four Windows CI workflows use
+`setup-hosted-windows-unzip` after checkout. If Git Bash lacks `unzip`,
+this action adds a job-local adapter for the pinned installers' `unzip -q tmp`
+calls. It uses Windows' `System32/tar.exe` to extract the verified ZIP or a
+selected member. The installers retain their existing checksum checks.
+
 ### Windows Bazel license prerequisite
 
 Windows jobs that set up native voice dependencies in `bazel.yml`,

@@ -62,6 +62,59 @@ class CheckoutAndLintPolicyTest(unittest.TestCase):
                     else:
                         self.assertIn(f"fromJSON('{expected_map}')", expr)
 
+    def test_windows_zip_adapter_runs_after_checkout_before_installer(self):
+        action = "./.github/actions/setup-hosted-windows-unzip"
+        expected = {
+            "bazel.yml": (
+                "test-windows-shard",
+                "test-windows-native-main",
+                "clippy",
+                "verify-release-build",
+            ),
+            "rust-ci.yml": ("argument_comment_lint_prebuilt",),
+            "rust-ci-full.yml": (
+                "argument_comment_lint_prebuilt",
+                "cargo_voice_inputs",
+                "lint_build",
+            ),
+            "rust-ci-full-nextest-platform.yml": ("archive", "shard"),
+        }
+        workflows = ROOT / ".github/workflows"
+        enabled = {
+            path.name
+            for path in workflows.glob("*.yml")
+            if action in path.read_text(encoding="utf-8")
+        }
+        self.assertEqual(enabled, set(expected))
+        for filename, jobs in expected.items():
+            source = (workflows / filename).read_text(encoding="utf-8")
+            self.assertEqual(source.count("uses: " + action), len(jobs))
+            for job in jobs:
+                with self.subTest(workflow=filename, job=job):
+                    block = re.search(
+                        r"^  " + re.escape(job) + r":\n(.*?)(?=^  [a-zA-Z_][\w-]*:|\Z)",
+                        source,
+                        re.M | re.S,
+                    )
+                    self.assertIsNotNone(block)
+                    after = block.group(1).split("uses: actions/checkout@", 1)[1]
+                    step = after.split("      - ", 2)[1]
+                    self.assertIn("uses: " + action, step)
+                    self.assertIn(
+                        "if: runner.os == 'Windows' && runner.environment == 'github-hosted' && "
+                        "github.repository != 'openai/codex'",
+                        step,
+                    )
+                    if filename == "rust-ci.yml":
+                        self.assertIn(
+                            "&& steps.argument_comment_lint_gate.outputs.run == 'true'",
+                            step,
+                        )
+        source = (ROOT / action / "action.yml").read_text(encoding="utf-8")
+        self.assertLess(source.index("type -P unzip"), source.index("mkdir --"))
+        self.assertIn('/System32/tar.exe" -xf tmp -- "$@"', source)
+        self.assertIn('cygpath -w "$tools" >> "$GITHUB_PATH"', source)
+
     def test_fork_cold_build_budgets_preserve_upstream_and_short_jobs(self):
         policies = {
             "bazel.yml": {

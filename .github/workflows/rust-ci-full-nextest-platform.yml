@@ -79,6 +79,8 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
+      - uses: ./.github/actions/setup-hosted-windows-unzip
+        if: runner.os == 'Windows' && runner.environment == 'github-hosted' && github.repository != 'openai/codex'
 
       - name: Free disk space for the macOS test archive
         if: ${{ runner.os == 'macOS' && runner.arch == 'ARM64' && runner.environment == 'github-hosted' }}
@@ -320,6 +322,8 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
+      - uses: ./.github/actions/setup-hosted-windows-unzip
+        if: runner.os == 'Windows' && runner.environment == 'github-hosted' && github.repository != 'openai/codex'
 
       - uses: ./.github/actions/setup-ci
 
