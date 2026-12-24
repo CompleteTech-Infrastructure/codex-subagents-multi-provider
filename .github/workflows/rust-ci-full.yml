@@ -98,7 +98,7 @@ jobs:
       contents: read
       id-token: write
     name: Argument comment lint - ${{ matrix.name }}
-    runs-on: ${{ matrix.runs_on || matrix.runner }}
+    runs-on: ${{ github.repository == 'openai/codex' && (matrix.runs_on || matrix.runner) || fromJSON('{"macos-15-xlarge":"macos-15","windows-x64":"windows-2025","windows-latest":"windows-2025","windows-arm64":"windows-11-arm"}')[matrix.runner] || matrix.runner }}
     timeout-minutes: 120
     environment:
       name: bazel
@@ -117,6 +117,24 @@ jobs:
               group: ${{ github.event.repository.name }}-runners
               labels: ${{ github.event.repository.name }}-windows-x64
     steps:
+      - &require_msvc_consent
+        name: Check MSVC license consent for Windows Bazel CI
+        id: msvc_consent
+        if: >-
+          runner.os == 'Windows' &&
+          github.repository != 'openai/codex' &&
+          (!github.repository || !github.repository_id ||
+          vars.CODEX_BAZEL_MSVC_CI_REPOSITORY != format('{0}@{1}', github.repository, github.repository_id))
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          echo "::error::Missing MSVC consent for Windows Bazel CI. See .github/workflows/README.md."
+          exit 1
+      - name: Enable long paths for Windows checkout
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: ${{ runner.temp }}
+        run: git config --global core.longpaths true
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
@@ -128,7 +146,7 @@ jobs:
   # --- CI to validate on different os/targets --------------------------------
   cargo_voice_inputs:
     name: Cargo voice inputs - ${{ matrix.target }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ github.repository == 'openai/codex' && (matrix.runs_on || matrix.runner) || fromJSON('{"macos-15-xlarge":"macos-15","windows-x64":"windows-2025","windows-latest":"windows-2025","windows-arm64":"windows-11-arm"}')[matrix.runner] || matrix.runner }}
     environment:
       name: bazel
       deployment: false
@@ -145,14 +163,22 @@ jobs:
           - { target: x86_64-apple-darwin, runner: macos-15-intel }
           - { target: aarch64-apple-darwin, runner: macos-15 }
           - target: x86_64-pc-windows-msvc
-            runner:
+            runner: windows-x64
+            runs_on:
               group: ${{ github.event.repository.name }}-runners
               labels: ${{ github.event.repository.name }}-windows-x64
           - target: aarch64-pc-windows-msvc
-            runner:
+            runner: windows-arm64
+            runs_on:
               group: ${{ github.event.repository.name }}-runners
               labels: ${{ github.event.repository.name }}-windows-arm64
     steps:
+      - *require_msvc_consent
+      - name: Enable long paths for Windows checkout
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: ${{ runner.temp }}
+        run: git config --global core.longpaths true
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
@@ -164,7 +190,7 @@ jobs:
     needs: cargo_voice_inputs
     if: &lint_build_if ${{ !cancelled() }}
     name: &lint_build_name Lint/Build — ${{ matrix.runner }} - ${{ matrix.target }}${{ matrix.profile == 'release' && ' (release)' || '' }}
-    runs-on: &lint_build_runner ${{ matrix.runs_on || matrix.runner }}
+    runs-on: &lint_build_runner ${{ github.repository == 'openai/codex' && (matrix.runs_on || matrix.runner) || fromJSON('{"macos-15-xlarge":"macos-15","windows-x64":"windows-2025","windows-latest":"windows-2025","windows-arm64":"windows-11-arm"}')[matrix.runner] || matrix.runner }}
     timeout-minutes: &lint_build_timeout 30
     defaults: &lint_build_defaults
       run:
@@ -233,6 +259,11 @@ jobs:
               labels: ${{ github.event.repository.name }}-windows-arm64
 
     steps: &lint_build_steps
+      - name: Enable long paths for Windows checkout
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: ${{ runner.temp }}
+        run: git config --global core.longpaths true
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
